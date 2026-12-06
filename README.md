@@ -30,7 +30,7 @@ Built for **PromptWars × VoyageHack 4 Haldia (Hack2Skill)** — turning chaotic
 | **Non-neg.** | **No API keys in client code or repo** | `GEMINI_API_KEY` read only in `src/server/agents/gemini-client.ts` (`import 'server-only'`); `.env*` gitignored; CI secret-hygiene check; Secret Manager + keyless Workload Identity Federation deployment | `.github/workflows/ci.yml` |
 | **Non-neg.** | **Prompt injection & XSS protection** | 11-pattern multilingual injection scanner + `<untrusted_citizen_report>` data delimiters + system instruction hierarchy + confidence cap (≤ 0.35) + priority ceiling + human verification. HTML/script/event-handler stripping on ingest, pure React text-node rendering (zero `dangerouslySetInnerHTML`), per-request **nonce CSP + `strict-dynamic`** middleware (no `unsafe-inline` scripts) | `tests/security.test.ts`, `tests/accessibility.test.tsx` |
 | **Non-neg.** | **PII masking** | Masks Indian phone numbers (+91 / 10-digit / STD landlines), Aadhaar (12-digit, before phone rule), emails, UPI IDs, URLs, and self-identified personal names (EN/HI/BN incl. Unicode matras) *before* storage & prompting; highlighted as `[PHONE_REDACTED]` etc. | `tests/security.test.ts`, `tests/trust-eval.test.ts` |
-| **Non-neg.** | **Automated tests** | **49 tests across 7 Vitest suites** + `tsc --noEmit` + `next lint` + `next build` in GitHub Actions CI | `npm run verify` |
+| **Non-neg.** | **Automated tests** | **51 tests across 8 Vitest suites** + `tsc --noEmit` + `next lint` + `next build` in GitHub Actions CI | `npm run verify` |
 | **Non-neg.** | **Accessible mobile-friendly UI** | Skip link, semantic landmarks, ARIA live announcements, `role="tablist"`/`tab`, labelled controls, `role="meter"`/`progressbar`, ≥44px touch targets, keyboard-operable edit/reject forms, `prefers-reduced-motion`, WCAG AA contrast, mobile bottom navigation; verified with **axe-core WCAG 2.1 A/AA (0 violations)** | `tests/accessibility.test.tsx` |
 | **Non-neg.** | **Visible decision-support note** | Persistent top amber banner + card planner disclaimer + footer in EN/HI/BN | `Chrome.tsx`, `IncidentCard.tsx` |
 
@@ -176,7 +176,7 @@ The Trust panel evaluates **`src/server/eval/labelled-dataset.ts` (v1.0.0, 48 ha
 ├── deploy-cloudrun.sh              # One-command GCP deploy + Secret Manager wiring
 ├── server.mjs                      # 0.0.0.0:$PORT standalone launcher (local + Docker)
 ├── .github/workflows/
-│   ├── ci.yml                      # Secret hygiene + typecheck + lint + 49 tests + build
+│   ├── ci.yml                      # Secret hygiene + typecheck + lint + 51 tests + build
 │   └── deploy-cloudrun.yml         # Keyless WIF Cloud Run deployment
 ├── src/
 │   ├── middleware.ts               # Per-request nonce CSP (no unsafe-inline scripts)
@@ -197,7 +197,7 @@ The Trust panel evaluates **`src/server/eval/labelled-dataset.ts` (v1.0.0, 48 ha
 │       ├── simulation/             # night-script.ts + simulation-service.ts
 │       ├── eval/                   # labelled-dataset.ts (48 examples) + run-evaluation.ts
 │       └── store/                  # db.ts (node:sqlite)
-└── tests/                          # 7 suites / 49 tests (unit, security, API, fallback, a11y, trust)
+└── tests/                          # 8 suites / 51 tests (unit, security, API, fallback, a11y, trust, Simulate Night replay)
 ```
 
 ---
@@ -213,7 +213,7 @@ cp .env.example .env.local   # optional: paste GEMINI_API_KEY=... (server-only, 
 # Development (binds 0.0.0.0:3000)
 npm run dev
 
-# Full verification: typecheck + lint + 49 automated tests + production build
+# Full verification: typecheck + lint + 51 automated tests + production build
 npm run verify
 
 # Production standalone server (binds 0.0.0.0:${PORT:-3000})
