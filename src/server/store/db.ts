@@ -1,6 +1,7 @@
 import 'server-only';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { AuditEntry, DashboardStats, Incident, PriorityLevel, Report } from '@/lib/schema';
 
@@ -10,10 +11,27 @@ const globalStore = globalThis as unknown as {
 const dbCache = (globalStore.__aapdaDbs ??= new Map<string, DatabaseSync>());
 
 function resolveDbPath(): string {
-  const dir = process.env.DATA_DIR?.trim() || './.data';
-  if (dir === ':memory:') return ':memory:';
-  mkdirSync(dir, { recursive: true });
-  return path.join(dir, 'aapdasetu.db');
+  // Serverless platforms (Vercel) mount the project directory read-only; only /tmp is writable.
+  // On cold start each instance re-seeds opening demo events; use Cloud Run + mounted volume /
+  // managed SQL for cross-instance durable production persistence.
+  const configured = process.env.DATA_DIR?.trim();
+  if (configured === ':memory:') return ':memory:';
+  const tmpDir = path.join(os.tmpdir(), 'aapdasetu');
+  const candidates = configured
+    ? [configured, tmpDir]
+    : process.env.VERCEL
+      ? [tmpDir]
+      : ['./.data', tmpDir];
+
+  for (const dir of candidates) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      return path.join(dir, 'aapdasetu.db');
+    } catch {
+      // Read-only or unwritable path — try next candidate, then in-memory SQLite.
+    }
+  }
+  return ':memory:';
 }
 
 export function getDb(): DatabaseSync {
@@ -22,6 +40,7 @@ export function getDb(): DatabaseSync {
   if (existing) return existing;
 
   const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA busy_timeout = 5000;');
   if (dbPath !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
   }
@@ -310,3 +329,14 @@ export function countReports(): number {
 }
 
 export type { Report };
+
+export function closeAllDatabases(): void {
+  for (const db of dbCache.values()) {
+    try {
+      db.close();
+    } catch {
+      // Already closed
+    }
+  }
+  dbCache.clear();
+}

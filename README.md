@@ -30,7 +30,7 @@ Built for **PromptWars × VoyageHack 4 Haldia (Hack2Skill)** — turning chaotic
 | **Non-neg.** | **No API keys in client code or repo** | `GEMINI_API_KEY` read only in `src/server/agents/gemini-client.ts` (`import 'server-only'`); `.env*` gitignored; CI secret-hygiene check; Secret Manager + keyless Workload Identity Federation deployment | `.github/workflows/ci.yml` |
 | **Non-neg.** | **Prompt injection & XSS protection** | 11-pattern multilingual injection scanner + `<untrusted_citizen_report>` data delimiters + system instruction hierarchy + confidence cap (≤ 0.35) + priority ceiling + human verification. HTML/script/event-handler stripping on ingest, pure React text-node rendering (zero `dangerouslySetInnerHTML`), per-request **nonce CSP + `strict-dynamic`** middleware (no `unsafe-inline` scripts) | `tests/security.test.ts`, `tests/accessibility.test.tsx` |
 | **Non-neg.** | **PII masking** | Masks Indian phone numbers (+91 / 10-digit / STD landlines), Aadhaar (12-digit, before phone rule), emails, UPI IDs, URLs, and self-identified personal names (EN/HI/BN incl. Unicode matras) *before* storage & prompting; highlighted as `[PHONE_REDACTED]` etc. | `tests/security.test.ts`, `tests/trust-eval.test.ts` |
-| **Non-neg.** | **Automated tests** | **51 tests across 8 Vitest suites** + `tsc --noEmit` + `next lint` + `next build` in GitHub Actions CI | `npm run verify` |
+| **Non-neg.** | **Automated tests** | **52 tests across 8 Vitest suites** + `tsc --noEmit` + `next lint` + `next build` in GitHub Actions CI | `npm run verify` |
 | **Non-neg.** | **Accessible mobile-friendly UI** | Skip link, semantic landmarks, ARIA live announcements, `role="tablist"`/`tab`, labelled controls, `role="meter"`/`progressbar`, ≥44px touch targets, keyboard-operable edit/reject forms, `prefers-reduced-motion`, WCAG AA contrast, mobile bottom navigation; verified with **axe-core WCAG 2.1 A/AA (0 violations)** | `tests/accessibility.test.tsx` |
 | **Non-neg.** | **Visible decision-support note** | Persistent top amber banner + card planner disclaimer + footer in EN/HI/BN | `Chrome.tsx`, `IncidentCard.tsx` |
 
@@ -176,7 +176,7 @@ The Trust panel evaluates **`src/server/eval/labelled-dataset.ts` (v1.0.0, 48 ha
 ├── deploy-cloudrun.sh              # One-command GCP deploy + Secret Manager wiring
 ├── server.mjs                      # 0.0.0.0:$PORT standalone launcher (local + Docker)
 ├── .github/workflows/
-│   ├── ci.yml                      # Secret hygiene + typecheck + lint + 51 tests + build
+│   ├── ci.yml                      # Secret hygiene + typecheck + lint + 52 tests + build
 │   └── deploy-cloudrun.yml         # Keyless WIF Cloud Run deployment
 ├── src/
 │   ├── middleware.ts               # Per-request nonce CSP (no unsafe-inline scripts)
@@ -197,7 +197,7 @@ The Trust panel evaluates **`src/server/eval/labelled-dataset.ts` (v1.0.0, 48 ha
 │       ├── simulation/             # night-script.ts + simulation-service.ts
 │       ├── eval/                   # labelled-dataset.ts (48 examples) + run-evaluation.ts
 │       └── store/                  # db.ts (node:sqlite)
-└── tests/                          # 8 suites / 51 tests (unit, security, API, fallback, a11y, trust, Simulate Night replay)
+└── tests/                          # 8 suites / 52 tests (unit, security, API, fallback, a11y, trust, Simulate Night replay)
 ```
 
 ---
@@ -213,7 +213,7 @@ cp .env.example .env.local   # optional: paste GEMINI_API_KEY=... (server-only, 
 # Development (binds 0.0.0.0:3000)
 npm run dev
 
-# Full verification: typecheck + lint + 51 automated tests + production build
+# Full verification: typecheck + lint + 52 automated tests + production build
 npm run verify
 
 # Production standalone server (binds 0.0.0.0:${PORT:-3000})
@@ -256,6 +256,16 @@ Create a Workload Identity Pool + Provider for GitHub and a deploy service accou
 Pushes to `main` (or **Actions → Deploy to Google Cloud Run → Run workflow**) build & deploy automatically — **zero long-lived GCP JSON keys**.
 
 > **Persistence note for production:** Cloud Run filesystems are ephemeral per instance; SQLite uses `DATA_DIR=/tmp/aapdasetu` so the prototype survives within a warm instance (set `--min-instances 1 --max-instances 1` for a continuous single-node demo drill). For multi-instance production, swap `src/server/store/db.ts` behind the same service interface to Cloud SQL (Postgres) or Firestore.
+
+---
+
+### Option C — Vercel (Serverless, `bom1` Mumbai)
+
+Connected to `Shibam-coder/Promptwars` (`main`) for automatic production deploys on every push:
+
+- **Config:** `vercel.json` pins functions to **`bom1` (Mumbai)**; `package.json` pins **Node `22.x`** (`node:sqlite`); `next.config.mjs` switches from `standalone` to Vercel's native serverless builder when `VERCEL=1`.
+- **Storage on serverless:** Vercel's project filesystem is read-only, so `src/server/store/db.ts` resolves SQLite to `$TMPDIR/aapdasetu` (`/tmp/aapdasetu`, env `DATA_DIR=/tmp/aapdasetu`) with `PRAGMA busy_timeout=5000`, falls back to `:memory:` if tmp is unwritable, and auto-seeds the 8 opening events on cold start. State is warm-instance ephemeral on serverless; use Cloud Run (`--min-instances 1 --max-instances 1`) or a managed DB for durable multi-instance persistence.
+- **Environment variables:** `DATA_DIR=/tmp/aapdasetu` (set). Optional: add `GEMINI_API_KEY` in **Vercel → Project → Settings → Environment Variables** (Production) and redeploy to switch from the local fallback engine to live `gemini-2.5-flash` extraction — never expose it with a `NEXT_PUBLIC_` prefix.
 
 ---
 

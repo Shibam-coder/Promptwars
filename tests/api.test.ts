@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { POST as ingestPOST } from '@/app/api/reports/ingest/route';
 import { POST as actionPOST } from '@/app/api/incidents/[id]/action/route';
@@ -6,7 +9,7 @@ import { GET as queueGET } from '@/app/api/queue/route';
 import { POST as simPOST } from '@/app/api/simulate/route';
 import { POST as trustPOST } from '@/app/api/trust/route';
 import { GET as healthGET } from '@/app/api/health/route';
-import { resetAllData } from '@/server/store/db';
+import { closeAllDatabases, getDb, resetAllData } from '@/server/store/db';
 import type { Incident } from '@/lib/schema';
 
 function postReq(url: string, body: unknown): Request {
@@ -154,5 +157,32 @@ describe('API integration (route handlers)', () => {
     const healthText = JSON.stringify(await healthRes.json());
     expect(healthText).not.toContain('GEMINI_API_KEY=');
     expect(healthText).toContain('promptVersions');
+  });
+  it('falls back to writable tmpdir when DATA_DIR is unwritable (Vercel) and :memory: if tmp is also unwritable', () => {
+    const prev = { DATA_DIR: process.env.DATA_DIR, VERCEL: process.env.VERCEL, TMPDIR: process.env.TMPDIR };
+    const isolatedTmp = mkdtempSync(path.join(os.tmpdir(), 'aapda-test-'));
+    const blockerFile = path.join(isolatedTmp, 'not-a-directory');
+    writeFileSync(blockerFile, 'file blocks mkdir (ENOTDIR)');
+    try {
+      // 1) Vercel mode: never writes to ./.data; uses $TMPDIR/aapdasetu
+      delete process.env.DATA_DIR;
+      process.env.VERCEL = '1';
+      process.env.TMPDIR = isolatedTmp;
+      const row = getDb().prepare('SELECT COUNT(*) AS n FROM incidents').get() as { n: number };
+      expect(row.n).toBeGreaterThanOrEqual(0);
+
+      // 2) Both configured dir and tmpdir unwritable (nested under a file -> ENOTDIR) -> graceful in-memory SQLite
+      process.env.DATA_DIR = path.join(blockerFile, 'db-dir');
+      process.env.TMPDIR = blockerFile;
+      const memRow = getDb().prepare('SELECT COUNT(*) AS n FROM incidents').get() as { n: number };
+      expect(memRow.n).toBe(0);
+    } finally {
+      for (const [k, v] of Object.entries(prev)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      closeAllDatabases();
+      rmSync(isolatedTmp, { recursive: true, force: true });
+    }
   });
 });
