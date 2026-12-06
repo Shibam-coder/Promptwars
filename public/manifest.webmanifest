@@ -1,0 +1,12 @@
+{
+  "name": "AapdaSetu — Control-Room Triage",
+  "short_name": "AapdaSetu",
+  "description": "Decision-support prototype for multilingual disaster report triage. Not an emergency service.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

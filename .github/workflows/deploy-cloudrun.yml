@@ -1,0 +1,72 @@
+name: Deploy to Google Cloud Run (Keyless WIF)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+# Configure these GitHub repository Variables & Secret once:
+#   vars.GCP_PROJECT_ID                  = your GCP project id
+#   vars.GCP_REGION                      = asia-south1
+#   vars.GCP_WORKLOAD_IDENTITY_PROVIDER  = projects/<num>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   vars.GCP_SERVICE_ACCOUNT             = <deploy-sa>@<project>.iam.gserviceaccount.com
+#   secrets.GEMINI_API_KEY               = Gemini API key (never committed to repo)
+jobs:
+  deploy:
+    if: ${{ vars.GCP_PROJECT_ID != '' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Store Gemini key in Secret Manager
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY secret not configured — deploying in graceful local-fallback mode."
+            exit 0
+          fi
+          gcloud secrets describe aapdasetu-gemini-key --project "${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1 || \
+            gcloud secrets create aapdasetu-gemini-key --replication-policy=automatic --project "${{ vars.GCP_PROJECT_ID }}"
+          printf '%s' "$GEMINI_API_KEY" | gcloud secrets versions add aapdasetu-gemini-key --data-file=- --project "${{ vars.GCP_PROJECT_ID }}"
+          gcloud secrets add-iam-policy-binding aapdasetu-gemini-key \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --member="serviceAccount:${{ vars.GCP_SERVICE_ACCOUNT }}" \
+            --role="roles/secretmanager.secretAccessor" >/dev/null
+
+      - name: Deploy Cloud Run service
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          SECRET_FLAG=""
+          if [ -n "$GEMINI_API_KEY" ]; then
+            SECRET_FLAG="--set-secrets=GEMINI_API_KEY=aapdasetu-gemini-key:latest"
+          fi
+          gcloud run deploy aapdasetu \
+            --source . \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "${{ vars.GCP_REGION || 'asia-south1' }}" \
+            --allow-unauthenticated \
+            --memory 1Gi \
+            --timeout 120 \
+            --set-env-vars "GEMINI_MODEL=gemini-2.5-flash,DATA_DIR=/tmp/aapdasetu" \
+            $SECRET_FLAG
+
+      - name: Output deployed URL
+        run: |
+          URL=$(gcloud run services describe aapdasetu --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION || 'asia-south1' }}" --format='value(status.url)')
+          echo "### AapdaSetu deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Live URL: $URL" >> "$GITHUB_STEP_SUMMARY"
