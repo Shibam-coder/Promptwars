@@ -44,7 +44,7 @@ AapdaSetu turns that chaos into a ranked, explainable, human-verifiable queue:
 ✅ **Safe deduplication:** merges corroborating reports at the same grounded place (≤0.8 km, ≤90 min) — NEVER when location evidence is missing (0 unsafe merges across 2,188 adversarial pairs).
 ✅ **Human-in-the-loop:** Confirm / Edit / Reject on every card; map plots ONLY operator-verified locations; team & resource plans are suggestions only — NEVER auto-dispatched.
 ✅ **Security by default:** PII masking (phones, Aadhaar, emails, UPI, names) before storage/AI, prompt-injection blocking, XSS sanitization + nonce CSP (`strict-dynamic`), and zero API keys in client code or repo.
-✅ **Bonus built in:** "Simulate Night" cyclone replay (18:00–02:00 IST), live Trust panel on 48 labelled reports (0.0% post-audit hallucination rate, 100% Critical recall in offline drill), English / हिन्दी / বাংলা UI, voice input, mobile-first accessible UI (0 axe WCAG violations) & 51 automated tests.
+✅ **Bonus built in:** "Simulate Night" cyclone replay (18:00–02:00 IST), live Trust panel on 48 labelled reports (0.0% post-audit hallucination rate, 100% Critical recall in offline drill), English / हिन्दी / বাংলা UI, voice input, mobile-first accessible UI (0 axe WCAG violations) & 52 automated tests.
 
 ⚠️ Decision-support prototype — not a real emergency service. For real emergencies call 112 / 1070.
 

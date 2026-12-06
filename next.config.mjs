@@ -9,7 +9,8 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
-  output: 'standalone',
+  // Vercel uses its own serverless Next.js builder; Docker / Cloud Run / local `npm start` use standalone.
+  ...(process.env.VERCEL ? {} : { output: 'standalone' }),
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
