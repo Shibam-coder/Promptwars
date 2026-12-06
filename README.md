@@ -6,6 +6,7 @@
 Built for **PromptWars × VoyageHack 4 Haldia (Hack2Skill)** — turning chaotic multilingual citizen disaster messages (Hindi, Bengali script, romanized Bangla/Hindi, English, code-mixed sentences, typos, emojis, missing locations, duplicates, pranks and adversarial prompts) into a **ranked, explainable, human-verifiable action queue** tailored to coastal West Bengal (**Haldia, Purba Medinipur & Sundarbans / South 24 Parganas**).
 
 - **Public GitHub Repository:** https://github.com/Shibam-coder/Promptwars
+  live link : https://vibecoda-l9cl.vercel.app/
 - **Stack:** Next.js 14 (App Router) · TypeScript (strict) · Google Gemini (`@google/genai`) · Zod · SQLite (`node:sqlite`) · Leaflet · Tailwind CSS · Vitest + Testing Library + axe-core · Docker / Google Cloud Run
 
 ---
