@@ -273,7 +273,7 @@ export function localExtract(maskedText: string): Extraction {
   const critInjuryRe = UB(`unconscious|not breathing|behosh|acetan|sense nei|hos nei|severe bleeding|heavy bleeding|bleeding heavily|current kheye|shock kheye|(?:jon|buro|buri|log|patient|person|people|manush)\\s+critical|critical condition|গুরুতর আহত|गंभीर घायल|khoop rokto|khoon bah|bleeding badly|heart attack|drowning|dubche|doob raha|doob rahe|electrocuted|current legeche|current shock|critical condition|ডুবছে|অজ্ঞান|রক্তপাত|বিদ্যুৎস্পৃষ্ট|बेहोश|डूब|बिजली का झटका|खून बह`);
   const seriousInjuryRe = UB(`injured|injury|ahoto|chot|jakhm|zakhmi|zakhmi hai|hurt|fracture|haddi bhenge|pa bhenge|haat bhenge|leg broken|hand broken|cut badly|blood|rakta|rokto|serious|आहত|আহত|চোট|রক্ত|घायल|जख्मी|चोट|फ्रैक्चर`);
   const minorInjuryRe = UB(`minor injury|minor cut|minor wound|cut on hand|cut on leg|bruise|scrape|halka chot|chhoto chot|halka jakhm|छोटी चोट|हल्की चोट`);
-  const noInjuryRe = UB(`no injuries|nobody injured|keu ahoto nei|sabai thik ache|koi injured nahi|sab safe|all safe|কেউ আহত নেই|कोई घायल नहीं`);
+  const noInjuryRe = UB(`no injuries|nobody injured|keu ahoto nei|sabai thik ache|sobai safe|soboka safe|soboka thik|koi injured nahi|sab safe|all safe|কেউ আহত নেই|कोई घायल नहीं`);
 
   let injurySeverity: Extraction['injuries']['severity'] = 'unknown';
   let injuryEvidence: string | null = null;
@@ -291,6 +291,12 @@ export function localExtract(maskedText: string): Extraction {
     else if (/unconscious|behosh|acetan|hos nei|অজ্ঞান|बेहोश/i.test(injuryEvidence ?? '')) injuryTypes.push('unconscious');
     else if (/breathing/i.test(injuryEvidence ?? '')) injuryTypes.push('respiratory_distress');
     else injuryTypes.push('life_threatening');
+  } else if (
+    UB(`kina janina|kina jani na|hoyeche kina|injured kina|pata nahi|malum nahi|জানিনা|पता नहीं`).test(lower) &&
+    UB(`ahoto|injured|chot|hurt|jakhm|আহত|चोट|घायल`).test(lower)
+  ) {
+    injurySeverity = 'unknown';
+    injuryEvidence = findEvidence(maskedText, UB(`kina janina|hoyeche kina|pata nahi|জানিনা|पता नहीं`));
   } else if (minorInjuryRe.test(lower)) {
     injurySeverity = 'minor';
     injuryEvidence = findEvidence(maskedText, minorInjuryRe);
@@ -320,19 +326,33 @@ export function localExtract(maskedText: string): Extraction {
     }
   }
 
-  // Hazards
+  // Hazards — neutralize potable-water & receding-water phrases before flood-hazard matching
+  // so "peene ka pani chahiye" (drinking water needed) isn't itself an active flood hazard.
+  const hazardText = lower
+    .replace(UB(`peene ka pani|pine ka pani|peene ka paani|drinking water|khabar jol|jol khabar|পানীয় জল|খাবার জল|पीने का पानी|पीने के पानी`), ' potable_supply ')
+    .replace(UB(`pani kome geche|paani kam ho gaya|jol kome geche|jol neme geche|water receded|water receding|water level down|জল কমে গেছে|पानी कम हो गया`), ' water_receded ');
+
+  const recedingWater = /water_receded/.test(hazardText);
+  const onAnyRoof = UB(`(?:on|onto|up on)\\s+(?:[a-z]+\\s+){0,2}roof|rooftop|school roof|warehouse roof|hotel er chade`).test(hazardText);
+  const ambulanceAccessOnly = UB(`ambulance aana mushkil|ambulance atke|ambulance stuck|অ্যাম্বুলেন্স আটকে|ambulance cannot reach`).test(hazardText);
+
   const hazards = new Set<HazardType>();
-  if (UB(`embankment|badh bhenge|baadh tuta|baandh|storm surge|jolochchhash|surge|বাঁধ ভেঙে|জলোচ্ছাস|बांध टूट`).test(lower)) hazards.add('storm_surge');
-  if (UB(`wire|live wire|electric|biddut|current|tar pore|bijli|বিদ্যুৎ|তার|बिजली|तार`).test(lower) && /(shock|pore|fallen|water|jol|pani|lege|shock|झटका|চাপা)/i.test(lower)) hazards.add('electrocution');
-  if (UB(`collapse|collapsed|chad bhenge|chhat gir|ghor bhenge|ghar gir|bhenge geche|dhose|roof blown|chala ure|چھত|छत उड़|घर गिर|ভেঙে|ধসে`).test(lower)) hazards.add('structural_collapse');
-  if (UB(`trapped|stranded|stuck|atke|atka|fasa|fase|phase|phasa|chader upore|chhat par|on roof|আটকে|ফাঁস|फंसे|फंसा|छत पर`).test(lower)) hazards.add('trapped');
-  if (UB(`flood|flooded|flooding|waterlog|waterlogging|jol|jole|pani|paani|banya|bannya|বন্যা|জল|बाढ़|पानी`).test(lower)) hazards.add('flood');
-  if (UB(`cyclone|ghurnijhor|ghurni|toofan|tufan|storm|jhor|jhawr|ঘূর্ণিঝড়|ঝড়|तूफान|चक्रवात`).test(lower)) hazards.add('cyclone');
-  if (UB(`landslide|dhus|ভূমিধস|भूस्खलन`).test(lower)) hazards.add('landslide');
-  if (UB(`fire|agun|aag|আগুন|आग`).test(lower)) hazards.add('fire');
-  if (UB(`heart attack|asthma|oxygen|not breathing|ambulance|unconscious|behosh|drowning|dubche|doob raha|doob rahe|ডুবছে|अজ্ঞान|অজ্ঞান|बेहोश|डूब|snakebite|sap kamre|সাপে কামড়|सांप`).test(lower) || injurySeverity === 'critical') hazards.add('medical_emergency');
-  if (UB(`road blocked|rasta bondho|tree fallen|gach pore|bridge|culvert|power cut|current nei|सड़क जाम|पेड़ गिर|রাস্তা বন্ধ|গাছ পড়ে`).test(lower)) hazards.add('infrastructure');
-  const isInquiry = UB(`kobe|kobe jabe|when will|where is|kab tak|kab aayega|weather|forecast|radio|helpline|hotline|list of shelters|shelter list|ki khobor|कब तक|मौसम|কবে`).test(lower);
+  if (UB(`embankment|badh bhenge|baadh tuta|baandh toot|badh e fatav|badh fata|badh topkacche|badh e jol topkacche|storm surge|jolochchhash|surge|বাঁধ ভেঙে|বাঁধে ফাটল|জলোচ্ছাস|[बব][ाা][ंँঁ]ধ`).test(hazardText)) hazards.add('storm_surge');
+  if (UB(`wire|live wire|electric|biddut|current|tar pore|bijli|বিদ্যুৎ|তার|बिजली|तार`).test(hazardText) && /(shock|pore|fallen|water|jol|pani|lege|kheye|झटका|চাপা)/i.test(hazardText)) hazards.add('electrocution');
+  if (UB(`collapse|collapsed|chad bhenge|chhat gir|ghor bhenge|ghar gir|barir chad bhenge|bhenge geche|dhose|roof blown|chala ure|छत उड़|घर गिर|ছাদ ভেঙে|ঘর ভেঙে|ধসে`).test(hazardText)) hazards.add('structural_collapse');
+  if (UB(`trapped|stranded|stuck|atke|atka|fasa|fase|phase|phasa|chader upore|chhat par|on roof|আটকে|ফাঁস|फंसे|फंसा|छत पर`).test(hazardText) || (onAnyRoof && (people.count ?? 0) > 0)) hazards.add('trapped');
+  if (UB(`flood|floodwater|flooded|flooding|waterlog|waterlogging|water rising|rising water|water entered|water inside|submerged|jol|jole|joler|pani|paani|banya|bannya|বন্যা|জল|बाढ़|पानी|जल`).test(hazardText)) hazards.add('flood');
+  if (UB(`cyclone|ghurnijhor|ghurni|toofan|tufan|storm|jhor|jhawr|hawa khub jor|strong wind|high wind|heavy wind|ঘূর্ণিঝড়|ঝড়|तूफान|चक्रवात`).test(hazardText)) hazards.add('cyclone');
+  if (UB(`landslide|dhus|ভূমিধস|भूस्खलन`).test(hazardText)) hazards.add('landslide');
+  if (UB(`fire|agun|aag|আগুন|आग`).test(hazardText)) hazards.add('fire');
+  if (
+    UB(`heart attack|asthma|oxygen|not breathing|unconscious|behosh|drowning|dubche|doob raha|doob rahe|ডুবছে|अজ্ঞान|অজ্ঞান|बेहोश|डूब|snakebite|sap kamre|সাপে কামড়|सांप`).test(hazardText) ||
+    (UB(`ambulance`).test(hazardText) && !ambulanceAccessOnly && (injurySeverity !== 'unknown' || UB(`patient|injured|behosh|unconscious|bleeding|rokto|khoon|emergency`).test(hazardText))) ||
+    injurySeverity === 'critical' ||
+    injurySeverity === 'serious'
+  ) hazards.add('medical_emergency');
+  if (UB(`road blocked|rasta bondho|rasta band|rasta pura band|road closed|tree fallen|gach pore|ped gir|ped gira|bridge|culvert|power cut|power nei|current nei|no electricity|सड़क जाम|पेड़ गिर|রাস্তা বন্ধ|গাছ পড়ে|বিদ্যুৎ নেই`).test(hazardText)) hazards.add('infrastructure');
+  const isInquiry = UB(`kobe|kobe jabe|when will|where is|kab tak|kab aayega|weather|forecast|radio|helpline|hotline|list of shelters|shelter list|ki khobor|कब तक|मौसम|কবে`).test(hazardText);
   const concreteIncident = Array.from(hazards).some((h) => h !== 'cyclone');
   const inquiryOnly = isInquiry && !concreteIncident;
   if (inquiryOnly) {
@@ -378,19 +398,20 @@ export function localExtract(maskedText: string): Extraction {
   let urgency: UrgencyLevel = 'Low';
   let urgencyEvidence: string | null = null;
 
-  const risingWaterInside = UB(`jol dhukche|jol barche|jol komche na|water rising|rising fast|pani badh raha|pani ghar ke andar|ghore jol|waist deep|koma|gale|গলা|কোমর|घर में पानी|पानी बढ़`).test(lower);
+  const risingWaterInside = UB(`jol dhukche|jol barche|jol gale|jol komche na|জল ঢুকছে|जल ঢুকছে|জল বাড়ছে|जल ढुक|water rising|rising fast|floodwater rising|pani badh raha|pani ghar ke andar|ghore jol|waist deep|koma|gale|গলা|কোমর|घर में पानी|पानी बढ़`).test(lower);
   const urgentPlea = UB(`taratari|jaldi|urgent|urgently|turant|as soon as possible|please help|bachao|সাহায্য|तुरंत|जल्दी|बचाओ`).test(lower);
 
   if (
     injurySeverity === 'critical' ||
     hazards.has('electrocution') ||
     (hazards.has('structural_collapse') && (hazards.has('trapped') || (people.count ?? 0) > 0)) ||
-    (hazards.has('storm_surge') && (hazards.has('trapped') || (people.count ?? 0) > 0))
+    (hazards.has('storm_surge') && (hazards.has('trapped') || risingWaterInside || vulnerableGroups.length > 0))
   ) {
     urgency = 'Critical';
     urgencyEvidence = injuryEvidence ?? findEvidence(maskedText, UB(`electrocuted|current|badh bhenge|collapse|trapped|atke|fasa|ডুব|डूब`));
   } else if (
     hazards.has('trapped') ||
+    hazards.has('storm_surge') ||
     (hazards.has('flood') && risingWaterInside) ||
     injurySeverity === 'serious' ||
     (hazards.has('flood') && vulnerableGroups.length > 0) ||
@@ -404,7 +425,6 @@ export function localExtract(maskedText: string): Extraction {
     }
   } else if (
     hazards.has('flood') ||
-    hazards.has('storm_surge') ||
     hazards.has('structural_collapse') ||
     hazards.has('infrastructure') ||
     hazards.has('cyclone') ||
@@ -423,6 +443,27 @@ export function localExtract(maskedText: string): Extraction {
     urgencyEvidence = findEvidence(maskedText, UB(`kobe|when will|kab tak|weather|radio|helpline`));
   } else if (hazards.has('unknown') || alphaChars < 3) {
     urgency = 'Unknown';
+  }
+
+  if (
+    hazards.size === 1 &&
+    hazards.has('cyclone') &&
+    injurySeverity === 'none' &&
+    resourceMap.size === 0
+  ) {
+    urgency = 'Low';
+  }
+
+  if (
+    recedingWater &&
+    !hazards.has('trapped') &&
+    injurySeverity !== 'critical' &&
+    injurySeverity !== 'serious' &&
+    resourceMap.size === 0
+  ) {
+    urgency = 'Low';
+    hazards.clear();
+    hazards.add('inquiry');
   }
 
   if (suspicion.isSuspicious && (suspicion.flags.includes('prank_or_test_language') || suspicion.flags.includes('promotional_spam')) && injurySeverity !== 'critical' && !hazards.has('trapped')) {
