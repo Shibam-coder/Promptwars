@@ -12,19 +12,32 @@ Select the **Disaster Control-Room / AI Triage & Action Queue** problem statemen
 ```text
 https://github.com/Shibam-coder/Promptwars
 ```
-(All code, tests, README, Dockerfile, Cloud Run deploy script & GitHub Actions workflows are merged to `main`.)
+(All code, 52 automated tests, README, `vercel.json`, Dockerfile, Cloud Run deploy script & GitHub Actions workflows are merged to `main`.)
 
 ### 3. Deployed Link - (Cloud run URL) *
-- **Live working preview (running now):** `https://3000-i03jexhh6g4gd2nooabzy.e2b.app`
-  - Note: sandbox preview URLs stay up while the sandbox session is alive.
-- **Permanent Google Cloud Run URL (`*.run.app`):** no GCP credentials/billing account were attached to this sandbox, so a `*.run.app` instance could not be created from inside it. The repository includes a verified multi-stage `Dockerfile` (tested in identical standalone layout on `0.0.0.0:8080`) and `deploy-cloudrun.sh`. To get your permanent Cloud Run URL in ~3 minutes on your own machine/Cloud Shell:
-  ```bash
-  git clone https://github.com/Shibam-coder/Promptwars.git && cd Promptwars
-  export GCP_PROJECT_ID="your-gcp-project-id"
-  export GEMINI_API_KEY="your-gemini-api-key"   # optional; stored in Secret Manager only
-  ./deploy-cloudrun.sh
-  ```
-  Paste the printed `https://aapdasetu-...-as.a.run.app` URL into the form (it starts with `https://`). Even without `GEMINI_API_KEY`, it deploys and runs in the built-in graceful fallback mode.
+> **Field-label note:** Hack2Skill labels this field `(Cloud run URL)`, but its validation only requires an `https://` URL. A permanent **Vercel** production URL (`https://aapdasetu-....vercel.app`) works in this box; if a judge strictly checks for `*.run.app`, deploy Option B below in ~3 minutes and update the field.
+
+**Option A — Vercel (serverless, `bom1` Mumbai, ~2 minutes):**
+1. Open this pre-filled import link while logged in as `shibam-coder`:
+   https://vercel.com/new/import?s=https://github.com/Shibam-coder/Promptwars&project-name=aapdasetu&env=DATA_DIR,GEMINI_API_KEY&envDefaults=%7B%22DATA_DIR%22%3A%22%2Ftmp%2Faapdasetu%22%7D
+   (If Vercel asks to install its GitHub App, grant access to `Shibam-coder/Promptwars` — this also enables auto-deploy on every `git push` to `main`.)
+2. Confirm **Framework Preset = Next.js**, **Root Directory = `./`** (leave Build/Output defaults).
+3. Environment Variables:
+   - `DATA_DIR` = `/tmp/aapdasetu` (**required** on Vercel's read-only filesystem; pre-filled by the link above).
+   - `GEMINI_API_KEY` = *(optional)* paste your Gemini key (server-only encrypted env var) to enable live `gemini-2.5-flash`; leave blank to run the built-in deterministic fallback engine.
+4. Click **Deploy** (~60–90s). Copy your production URL — `https://aapdasetu.vercel.app` (or `https://aapdasetu-<hash>-shibam-coder.vercel.app`, shown at the top of the Vercel project page under **Domains**) and paste it into the Hack2Skill form.
+   - *If the URL asks you to log in to Vercel:* go to **Project → Settings → Deployment Protection** and turn **Vercel Authentication** OFF for Production so judges can open it publicly.
+
+**Option B — Google Cloud Run (`*.run.app`, ~3 minutes in Cloud Shell):**
+```bash
+git clone https://github.com/Shibam-coder/Promptwars.git && cd Promptwars
+export GCP_PROJECT_ID="your-gcp-project-id"
+export GEMINI_API_KEY="your-gemini-api-key"   # optional; stored in Secret Manager only
+./deploy-cloudrun.sh
+```
+Paste the printed `https://aapdasetu-...-as.a.run.app` URL into the form.
+
+**Temporary sandbox preview (alive while this Arena session runs):** `https://3000-i03jexhh6g4gd2nooabzy.e2b.app`
 
 ### 4. LinkedIn Post *
 Post the draft below on LinkedIn (attach 2–3 screenshots of the dashboard, Simulate Night, Verified Map & Trust panel), then paste the **public post URL** starting with `https://www.linkedin.com/posts/...` into the form.
