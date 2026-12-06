@@ -1,0 +1,51 @@
+name: CI — Verify, Test & Build
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Secret hygiene check (no API keys or .env files in repo)
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "ERROR: .env file tracked in git!"; exit 1
+          fi
+          if git grep -nE 'AIza[0-9A-Za-z_-]{35}' -- . ':!package-lock.json'; then
+            echo "ERROR: Possible Google API key committed!"; exit 1
+          fi
+          echo "Secret hygiene OK."
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Automated tests (unit, security, dedup invariants, API, fallback, axe a11y, trust eval)
+        run: npm run test
+        env:
+          FORCE_LOCAL_FALLBACK: 'true'
+          DATA_DIR: ':memory:'
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
